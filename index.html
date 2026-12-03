@@ -6,7 +6,11 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:SimHei,sans-serif}
-.site-title{font-size:28px;color:#ffc107;padding:16px 20px;font-weight:bold}
+.header-wrap{display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+.site-title{font-size:28px;color:#ffc107;font-weight:bold}
+.user-card{text-align:right}
+.user-card img{height:80px;display:block;margin-left:auto}
+.user-card .name{margin-top:4px;font-size:16px;color:#222}
 .nav-wrap{padding:0 20px;margin-bottom:0}
 .nav-item{display:inline-block;position:relative;padding:10px 14px;font-size:18px;color:#333;cursor:pointer}
 .nav-item.active{background:#ffc107;border-radius:8px;color:#000}
@@ -23,7 +27,13 @@ body{font-family:SimHei,sans-serif}
 </style>
 </head>
 <body>
-<div class="site-title">青春风采 活力无限</div>
+<div class="header-wrap">
+  <div class="site-title">青春风采 活力无限</div>
+  <div class="user-card">
+    <img src="avatar.jpg" alt="头像">
+    <div class="name">胡劲松</div>
+  </div>
+</div>
 <div class="nav-wrap">
   <div class="nav-item active">首页
     <div class="dropdown">
