@@ -5,52 +5,56 @@
 <title>青春风采 活力无限</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:SimHei,sans-serif;background:#f5f5f5}
-header{background:linear-gradient(90deg,#ffd700,#ffb300);padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
-.title{font-size:26px;font-weight:bold;color:#222}
-.card-right{text-align:right}
-.card-right img{height:80px;display:block;margin-left:auto}
-.card-right .name{margin-top:4px;font-size:16px;color:#222}
-nav{background:#222;padding:0 20px}
-.nav-item{display:inline-block;position:relative;padding:12px 16px;color:#fff;cursor:pointer}
-.nav-item:hover{background:#444}
-.dropdown{position:absolute;top:100%;left:0;background:#fff;min-width:200px;display:none;box-shadow:0 4px 8px #0003;z-index:999}
+body{font-family:SimHei,sans-serif}
+.site-title{font-size:28px;color:#ffc107;padding:16px 20px;font-weight:bold}
+.nav-wrap{padding:0 20px;margin-bottom:0}
+.nav-item{display:inline-block;position:relative;padding:10px 14px;font-size:18px;color:#333;cursor:pointer}
+.nav-item.active{background:#ffc107;border-radius:8px;color:#000}
+.nav-item:hover{color:#ff9800}
+.dropdown{position:absolute;top:100%;left:0;background:#fff;min-width:180px;display:none;box-shadow:0 3px 10px rgba(0,0,0,0.15);z-index:999;border-radius:6px;overflow:hidden}
 .nav-item:hover .dropdown{display:block}
-.dropdown a{display:block;padding:10px 14px;color:#222;text-decoration:none}
-.dropdown a:hover{background:#eee}
-.banner{text-align:center;padding:12px;font-size:22px;color:#222;background:#fff}
-main{padding:24px;max-width:1200px;margin:0 auto}
+.dropdown a{display:block;padding:10px 14px;color:#333;text-decoration:none;font-size:16px}
+.dropdown a:hover{background:#f5f5f5}
+.banner{background:linear-gradient(135deg,#ffed80,#ffb300);padding:120px 20px;text-align:center}
+.banner-text{font-size:48px;color:#222;font-weight:bold}
+.main-content{padding:40px 20px;max-width:1200px;margin:0 auto}
+.main-title{font-size:32px;border-left:4px solid #d4a017;padding-left:12px;color:#222;margin-bottom:16px}
+.main-desc{font-size:18px;color:#555}
 </style>
 </head>
 <body>
-<header>
-  <div class="title">青春风采 活力无限</div>
-  <div class="card-right">
-    <img src="avatar.jpg" alt="头像">
-    <div class="name">胡劲松</div>
-  </div>
-</header>
-<div class="banner">致永不消逝的青春</div>
-<nav>
-  <div class="nav-item">首页
+<div class="site-title">青春风采 活力无限</div>
+<div class="nav-wrap">
+  <div class="nav-item active">首页
     <div class="dropdown">
       <a href="index.html">返回首页</a>
     </div>
   </div>
-  <div class="nav-item">家史 ▼
+  <div class="nav-item">相册</div>
+  <div class="nav-item">运动</div>
+  <div class="nav-item">音乐</div>
+  <div class="nav-item">旅行</div>
+  <div class="nav-item">阅读</div>
+  <div class="nav-item">娱乐</div>
+  <div class="nav-item">家史
     <div class="dropdown">
       <a href="family-old-photo/">家族老照片</a>
       <a href="hushi-drama/">胡氏短剧</a>
     </div>
   </div>
-  <div class="nav-item">其他 ▼
+  <div class="nav-item">视频</div>
+  <div class="nav-item">其他
     <div class="dropdown">
       <a href="subtitle-editor.html">字幕编辑器</a>
     </div>
   </div>
-</nav>
-<main>
-  <div style="text-align:center;color:#666;font-size:18px">欢迎来到我的空间</div>
-</main>
+</div>
+<div class="banner">
+  <div class="banner-text">致永不消逝的青春</div>
+</div>
+<div class="main-content">
+  <div class="main-title">首页</div>
+  <div class="main-desc">轻松的休闲时刻，记录生活点滴。</div>
+</div>
 </body>
 </html>
