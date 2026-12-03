@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>本地字幕编辑器｜WASM语音识别</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui, sans-serif}
+body{padding:18px;background:#f4f4f4}
+.container{max-width:1240px;margin:0 auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.08)}
+.top-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+video{max-width:100%;max-height:500px;background:#000;border-radius:8px}
+.video-wrap{position:relative;display:inline-block}
+.sub-preview{position:absolute;bottom:32px;left:0;right:0;text-align:center;pointer-events:none}
+.sub-preview-text{color:#fff;font-weight:bold;text-shadow:2px 2px 4px #000;white-space:pre-line}
+.ctrl-row{margin:14px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+button{padding:9px 16px;border:none;border-radius:7px;background:#2b7cd3;color:#fff;cursor:pointer;font-size:15px}
+button:disabled{background:#999;cursor:not-allowed}
+input[type=range]{width:180px}
+#subList{margin:18px 0;max-height:340px;overflow:auto;border:1px solid #ddd;border-radius:8px}
+.sub-item{padding:10px 14px;border-bottom:1px solid #eee;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sub-item input{padding:5px;border:1px solid #ccc;border-radius:5px}
+.tpl-group{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+.tpl-btn{background:#444}
+.info{color:#666;font-size:14px;margin:10px 0;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <input type="file" id="videoInput" accept="video/*">
+    <button id="asrBtn">一键识别语音（浏览器本地）</button>
+    <button id="importSrtBtn">导入SRT</button>
+    <button id="exportSrtBtn">导出SRT</button>
+    <button id="burnBtn">导出带字幕视频</button>
+  </div>
+  <div class="info">首次识别会下载 whisper-base 模型，识别在本机CPU运行，不上传视频；适合短视频，长视频建议分段。</div>
+
+  <div class="video-wrap">
+    <video id="video" controls></video>
+    <div class="sub-preview">
+      <div class="sub-preview-text" id="previewText"></div>
+    </div>
+  </div>
+
+  <div class="ctrl-row">
+    <label>字号：<input id="fontSize" type="range" min="16" max="64" value="34"> <span id="fsVal">34</span></label>
+    <label>字体：<select id="fontSel">
+      <option value="SimHei">黑体</option>
+      <option value="Microsoft YaHei">微软雅黑</option>
+      <option value="KaiTi">楷体</option>
+    </select></label>
+    <div class="tpl-group">
+      <button class="tpl-btn" data-tpl="white">白字</button>
+      <button class="tpl-btn" data-tpl="yellow">黄字描黑边</button>
+      <button class="tpl-btn" data-tpl="center">居中大字</button>
+      <button class="tpl-btn" data-tpl="heiti">黑体36</button>
+    </div>
+  </div>
+
+  <div id="subList"></div>
+  <input type="file" id="srtFileInput" accept=".srt" style="display:none">
+</div>
+
+<script type="module">
+import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+const video = document.getElementById('video');
+const videoInput = document.getElementById('videoInput');
+const asrBtn = document.getElementById('asrBtn');
+const importSrtBtn = document.getElementById('importSrtBtn');
+const exportSrtBtn = document.getElementById('exportSrtBtn');
+const burnBtn = document.getElementById('burnBtn');
+const srtFileInput = document.getElementById('srtFileInput');
+const subListEl = document.getElementById('subList');
+const previewText = document.getElementById('previewText');
+const fontSize = document.getElementById('fontSize');
+const fsVal = document.getElementById('fsVal');
+const fontSel = document.getElementById('fontSel');
+
+let subList = [];
+let videoFile = null;
+let transcriber = null;
+let currentStyle = {color:'#ffffff',shadow:'2px 2px 4px #000',fontSize:34,fontFamily:'SimHei'};
+
+fontSize.oninput = ()=>{
+  currentStyle.fontSize = Number(fontSize.value);
+  fsVal.textContent = fontSize.value;
+  renderPreview();
+}
+fontSel.onchange = ()=>{
+  currentStyle.fontFamily = fontSel.value;
+  renderPreview();
+}
+
+document.querySelectorAll('.tpl-btn').forEach(btn=>{
+  btn.onclick = ()=>{
+    const t = btn.dataset.tpl;
+    if(t==='white') currentStyle={color:'#fff',shadow:'2px 2px 4px #000',fontSize:34,fontFamily:'SimHei'}
+    if(t==='yellow') currentStyle={color:'#ffdd00',shadow:'2px 2px 4px #000',fontSize:34,fontFamily:'SimHei'}
+    if(t==='center') currentStyle={color:'#fff',shadow:'3px 3px 5px #000',fontSize:44,fontFamily:'SimHei'}
+    if(t==='heiti') currentStyle={color:'#fff',shadow:'2px 2px 4px #000',fontSize:36,fontFamily:'SimHei'}
+    fontSize.value = currentStyle.fontSize;
+    fsVal.textContent = currentStyle.fontSize;
+    fontSel.value = currentStyle.fontFamily;
+    renderPreview();
+  }
+})
+
+videoInput.onchange = async e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  videoFile = f;
+  video.src = URL.createObjectURL(f);
+  await video.play();
+  video.pause();
+  renderPreview();
+}
+
+asrBtn.onclick = async ()=>{
+  if(!videoFile) return alert('请先选择视频文件');
+  asrBtn.disabled = true;
+  asrBtn.textContent = '模型加载+识别中...';
+  try{
+    if(!transcriber){
+      transcriber = await pipeline('automatic-speech-recognition','Xenova/whisper-base',{
+        quantized:true,
+        progress_callback: (p)=>{
+          asrBtn.textContent = `加载模型：${Math.round(p*100)}%`
+        }
+      })
+    }
+    const result = await transcriber(videoFile, {language:'zh',chunk_length_s:15});
+    subList = result.chunks.map(s=>({start:s.timestamp[0],end:s.timestamp[1],text:s.text.trim()}));
+    renderSubList();
+    alert('✅识别完成！请校对字幕');
+  }catch(e){
+    alert('识别失败：'+e.message);
+    console.error(e);
+  }finally{
+    asrBtn.disabled = false;
+    asrBtn.textContent = '一键识别语音（浏览器本地）';
+  }
+}
+
+function renderSubList(){
+  subListEl.innerHTML = '';
+  subList.forEach((it,idx)=>{
+    const div = document.createElement('div');
+    div.className='sub-item';
+    div.innerHTML = `
+      <input value="${formatTime(it.start)}" class="st">
+      <span>→</span>
+      <input value="${formatTime(it.end)}" class="et">
+      <input value="${it.text}" class="txt" style="flex:1">
+      <button class="del">删除</button>
+    `
+    subListEl.appendChild(div);
+    div.querySelector('.st').onchange=e=>{it.start=parseTime(e.target.value);renderPreview()}
+    div.querySelector('.et').onchange=e=>{it.end=parseTime(e.target.value);renderPreview()}
+    div.querySelector('.txt').onchange=e=>{it.text=e.target.value;renderPreview()}
+    div.querySelector('.del').onclick=()=>{subList.splice(idx,1);renderSubList();renderPreview()}
+  })
+  renderPreview();
+}
+
+function renderPreview(){
+  const t = video.currentTime;
+  const hit = subList.find(s=>t>=s.start && t<=s.end);
+  previewText.textContent = hit?.text || '';
+  previewText.style.fontFamily = currentStyle.fontFamily;
+  previewText.style.fontSize = currentStyle.fontSize + 'px';
+  previewText.style.color = currentStyle.color;
+  previewText.style.textShadow = currentStyle.shadow;
+}
+video.ontimeupdate = renderPreview;
+
+function formatTime(s){
+  const h = Math.floor(s/3600);
+  const m = Math.floor((s%3600)/60);
+  const sec = s%60;
+  const ms = Math.round((sec-Math.floor(sec))*1000);
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(Math.floor(sec)).padStart(2,'0')},${String(ms).padStart(3,'0')}`
+}
+function parseTime(str){
+  const [h,m,sms] = str.split(':');
+  const [s,ms] = sms.split(',');
+  return Number(h)*3600 + Number(m)*60 + Number(s)+Number(ms)/1000
+}
+
+importSrtBtn.onclick = ()=>srtFileInput.click();
+srtFileInput.onchange = async e=>{
+  const f = e.target.files[0];
+  const txt = await f.text();
+  subList = parseSrt(txt);
+  renderSubList();
+  alert('导入SRT成功');
+}
+exportSrtBtn.onclick = ()=>{
+  let out = '';
+  subList.forEach((it,i)=>{
+    out += `${i+1}\n${formatTime(it.start)} --> ${formatTime(it.end)}\n${it.text}\n\n`
+  })
+  downloadFile(out,'sub.srt','text/plain')
+}
+burnBtn.onclick = alert('网页烧录适合短视频；长视频推荐导出SRT，用ffmpeg命令烧字幕。');
+
+function parseSrt(srt){
+  const arr = [];
+  const blocks = srt.trim().split(/\n\n+/);
+  blocks.forEach(b=>{
+    const lines = b.split('\n');
+    if(lines.length<3) return;
+    const timeLine = lines[1];
+    const [st,et] = timeLine.split(' --> ');
+    const text = lines.slice(2).join('\n');
+    arr.push({start:parseTime(st),end:parseTime(et),text})
+  })
+  return arr;
+}
+function downloadFile(content,fn,type){
+  const blob = new Blob([content],{type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fn;
+  a.click();
+}
+</script>
+</body>
+</html>
